@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The JWT_SECRET published in .env.example. It is fine for a local run, but anyone
@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     # empty to create no one. In the staging deployment both come from the environment.
     librarian_username: str = Field(default="librarian", min_length=1, max_length=50)
     librarian_password: str = Field(default="", max_length=200)
+
+    @field_validator("librarian_password")
+    @classmethod
+    def _empty_or_long_enough(cls, value: str) -> str:
+        if value and len(value) < 8:
+            raise ValueError("LIBRARIAN_PASSWORD must be empty or at least 8 characters")
+        return value
 
     def uses_example_secret(self) -> bool:
         """Return True if JWT_SECRET is still the public value from .env.example."""
