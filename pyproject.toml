@@ -41,3 +41,12 @@ src = ["src", "scripts", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.mypy]
+# Strict: every function has type hints, and nothing is silently typed as Any.
+strict = true
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+files = ["src", "scripts", "tests"]
+mypy_path = ["src", "scripts", "tests"]
+explicit_package_bases = true
