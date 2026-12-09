@@ -25,7 +25,7 @@ after the checks pass again on the tagged commit. Secrets stay in GitHub, never 
   container registry and deploys it.
 - **Docker:** a small image that runs as a normal user, started and checked from outside
   before it is published, and again after it is deployed.
-- **Code quality:** `ruff` for lint and formatting, `mypy` in strict mode, 137 tests.
+- **Code quality:** `ruff` for lint and formatting, `mypy` in strict mode, 139 tests.
 - **Secrets management:** the staging environment holds the signing secret and the
   librarian's password. The deploy job reads them from there and passes them to the
   container by name, so they never appear in the code, on a command line or in a log.
@@ -130,7 +130,8 @@ and deployed it.]
 
 Checked on this machine before the first push:
 
-- `ruff check .`, `ruff format --check .` and `mypy` (strict) find nothing; 137 tests pass.
+- `ruff check .`, `ruff format --check .` and `mypy` (strict) find nothing; 139 tests pass,
+  also with a `.env` file in the folder.
 - `docker compose up` starts the API as the normal user `library`, and the smoke test passes
   10 of 10 checks; a book added before a restart is still there after it.
 - The release and deploy steps, run by hand against Docker: a tag that does not match the
