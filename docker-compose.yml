@@ -1,5 +1,26 @@
 # Keep this file to what a local run on another machine needs.
-# Add ports, volumes or other services only when the project uses them.
+# Before the first run, copy .env.example to .env.
 services:
-  app:
+  api:
     build: .
+    env_file: .env
+    environment:
+      # The data stays in the volume below, whatever .env says.
+      DATABASE_URL: sqlite:////app/data/library.db
+    ports:
+      # Only this computer can reach the API.
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - library-data:/app/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  library-data:
