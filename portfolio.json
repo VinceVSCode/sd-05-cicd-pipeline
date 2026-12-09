@@ -1,0 +1,20 @@
+{
+  "id": "sd-05",
+  "title": "CI/CD Pipeline",
+  "track": "software-developer",
+  "summary": "[ONE-SENTENCE SUMMARY]",
+  "skills": [
+    "GitHub Actions",
+    "CI/CD",
+    "Docker",
+    "Code Quality",
+    "Secrets Management"
+  ],
+  "repo": "https://github.com/VinceVSCode/sd-05-cicd-pipeline",
+  "demo_url": null,
+  "thumbnail": "docs/media/thumbnail.png",
+  "demo_media": "docs/media/demo.png",
+  "run_command": "[COMMAND THAT RUNS THE PROJECT]",
+  "status": "in-progress",
+  "version": "0.1.0"
+}
