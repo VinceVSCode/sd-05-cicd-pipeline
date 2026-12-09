@@ -1,29 +1,55 @@
-# [PROJECT TITLE]
+# CI/CD Pipeline
 
-[ONE-SENTENCE SUMMARY]
-
-> This repository is the template for the portfolio projects. To start a project, copy it, then replace every value in square brackets, rename `src/project_name/`, and fill in `portfolio.json`.
+A GitHub Actions pipeline for a small library API: every pull request must pass lint, a strict
+type check, the tests and a Docker check before it can merge, and a version tag publishes the
+image and deploys it to a staging environment that holds its own secrets.
 
 ## Demo
 
 ![Project thumbnail](docs/media/thumbnail.png)
 
-[LIVE DEMO LINK, or remove this line if the project is not hosted]
-
-[Keep two or three result images in `docs/media/`: `thumbnail.png` (1200×630), the demo image, and one more that shows a result. Link the others here.]
+There is no hosted demo: the API runs on your own machine (see Quick start), and the pipeline
+runs on GitHub. [RESULT IMAGES: the pipeline's runs on GitHub, added after the first push.]
 
 ## Core focus
 
-[WHAT THIS PROJECT IS MEANT TO DEMONSTRATE]
+Automating quality checks and deployment: four checks that run on every change, a merge that
+is blocked while any of them fails, and a release that publishes an image and deploys it only
+after the checks pass again on the tagged commit. Secrets stay in GitHub, never in the code.
 
 ## Skills demonstrated
 
-- [SKILL]
-- [SKILL]
+- **GitHub Actions:** four parallel jobs, a release workflow that reuses the CI workflow, a
+  deploy workflow that runs after a release or by hand, and one deployment at a time.
+- **CI/CD:** the checks block a pull request; a version tag publishes the image to GitHub's
+  container registry and deploys it.
+- **Docker:** a small image that runs as a normal user, started and checked from outside
+  before it is published, and again after it is deployed.
+- **Code quality:** `ruff` for lint and formatting, `mypy` in strict mode, 137 tests.
+- **Secrets management:** the staging environment holds the signing secret and the
+  librarian's password. The deploy job reads them from there and passes them to the
+  container by name, so they never appear in the code, on a command line or in a log.
 
 ## Quick start
 
-No more than three commands, tested from a clean clone.
+With Docker, in the cloned folder:
+
+```bash
+cp .env.example .env
+```
+
+```bash
+docker compose up --build
+```
+
+Then open http://127.0.0.1:8000/docs, press **Authorize** and log in as `librarian` with the
+password `local-only-librarian-password` from `.env`. Anyone can read the books; adding,
+changing and deleting them needs the login. These values are for your own machine only:
+change them in `.env` before anyone else can reach the API.
+
+### Run it with Python instead
+
+Needs Python 3.12 or later.
 
 ```bash
 python -m venv .venv && .venv/Scripts/activate
@@ -34,31 +60,95 @@ pip install -e ".[dev]"
 ```
 
 ```bash
-[COMMAND THAT RUNS THE PROJECT]
+uvicorn library_api.app:create_app --factory
 ```
 
-On macOS or Linux, activate the environment with `source .venv/bin/activate`.
-
-### Run with Docker instead
-
-If you have Docker, you do not need Python:
-
-```bash
-docker compose run --rm app
-```
+It reads `.env` from the folder it starts in, so copy `.env.example` to `.env` first. On macOS
+or Linux, activate the environment with `source .venv/bin/activate`.
 
 ## How it works
 
-[ARCHITECTURE OR PIPELINE, as bullets or a simple diagram]
+```
+pull request ─┐
+push to main ─┴─► CI ─┬─ Lint (ruff) ──────────────────┐
+                      ├─ Type check (mypy) ────────────┤  all four must pass
+                      ├─ Tests (pytest) ───────────────┤  before a pull request
+                      └─ Docker build and smoke test ──┘  can merge into main
+
+tag v1.0.0 ─► Release ─► CI checks ──► Publish the image ──► Deploy to staging
+                         (the same     build, start, check,   environment "staging":
+                          four jobs)   push to ghcr.io        pull, start with its
+                                                              secrets, check, stop
+```
+
+- **The service** (`src/library_api/`): a cut-down copy of the
+  [SD-02 Library API](https://github.com/VinceVSCode/sd-02-library-api). Books can be added,
+  listed (paged and searched), changed and deleted; a librarian logs in for a token; `/health`
+  reports the version. It keeps its data in SQLite and creates its tables and the librarian
+  at start-up.
+- **CI** (`.github/workflows/ci.yml`): runs on every pull request and every push to `main`.
+  Each check is its own job, so each can be required: lint and formatting with `ruff` (and
+  the `portfolio.json` check), `mypy --strict`, `pytest`, and a Docker job that builds the
+  image, starts it with Docker Compose and checks it from outside with
+  `scripts/smoke_test.py`.
+- **Release** (`.github/workflows/release.yml`): a tag such as `v1.0.0` runs the four CI jobs
+  again on the tagged commit. Only if they pass, it checks that the tag matches the
+  package's version, builds the image, starts it with throw-away secrets, checks it, and
+  pushes it to `ghcr.io/vincevscode/sd-05-cicd-pipeline:<version>`. Then it deploys.
+- **Deploy** (`.github/workflows/deploy.yml`): the job runs in the GitHub environment
+  `staging` and reads that environment's secrets. It pulls the published image, starts it
+  with those secrets, checks it from outside (including the version it reports), then stops
+  it. It can also be run by hand from the Actions tab for any published version. Only one
+  deployment to staging runs at a time.
+- **The smoke test** (`scripts/smoke_test.py`, standard library only): health and version,
+  the OpenAPI page, reading without a token, refusing a change without a token or with a
+  forged one, logging in, then adding, reading and deleting a book. It never prints the
+  password or the token.
+
+### Setting it up on GitHub
+
+Done once, in the repository's settings on GitHub:
+
+1. **The staging environment** (Settings > Environments > New environment, named `staging`):
+   add two secrets, `JWT_SECRET` (32 characters or more, for example the output of
+   `python -c "import secrets; print(secrets.token_hex(32))"`) and `LIBRARIAN_PASSWORD`
+   (8 characters or more). Optionally add the variable `LIBRARIAN_USERNAME`; it defaults to
+   `librarian`. Without the secrets, the deploy job stops and names the missing ones.
+2. **Protect `main`** (Settings > Rules or Branches): require the four checks `Lint (ruff)`,
+   `Type check (mypy)`, `Tests (pytest)` and `Docker build and smoke test` to pass before a
+   pull request can merge.
+3. **The image**: the first release creates the package `sd-05-cicd-pipeline` in GitHub's
+   container registry. A new package is private; it can be made public in its settings.
+
+Design choices and their trade-offs are in [docs/decisions.md](docs/decisions.md).
 
 ## Results
 
-[METRICS TABLE OR SCREENSHOTS]
+[RUN LINKS AND RESULT IMAGES, added after the first push: CI green on `main`, a pull request
+with a deliberately failing test that cannot merge, and the release that published the image
+and deployed it.]
+
+Checked on this machine before the first push:
+
+- `ruff check .`, `ruff format --check .` and `mypy` (strict) find nothing; 137 tests pass.
+- `docker compose up` starts the API as the normal user `library`, and the smoke test passes
+  10 of 10 checks; a book added before a restart is still there after it.
+- The release and deploy steps, run by hand against Docker: a tag that does not match the
+  version is refused, the image passes the smoke test with throw-away secrets, and missing
+  secrets stop the deploy with a message that names them.
 
 ## Tests
 
 ```bash
 ruff check .
+```
+
+```bash
+ruff format --check .
+```
+
+```bash
+mypy
 ```
 
 ```bash
@@ -69,13 +159,36 @@ pytest
 python scripts/validate_portfolio.py
 ```
 
+The tests use a SQLite file in a temporary folder and call no outside service. They cover
+logging in and every way a token can be refused, adding, changing, deleting, paging and
+searching books, the input rules SD-02 added in its quality review (ids out of range,
+control characters, plain-text search), password hashing and tokens, and what happens at
+start-up. To check a running API from outside:
+
+```bash
+LIBRARIAN_PASSWORD=local-only-librarian-password python scripts/smoke_test.py http://127.0.0.1:8000
+```
+
 ## Limitations
 
-- [LIMITATION]
+- **Staging lasts only as long as the deploy job.** It proves that the published image
+  starts with the environment's secrets and works, but it leaves no address to visit.
+- **One SQLite file.** Enough for a demo with one copy of the API; several copies behind a
+  load balancer would need a database server such as SD-02's PostgreSQL.
+- **A cut-down service.** Only books and login; members and loans stay in SD-02.
+- **Secrets are only as safe as the workflows.** GitHub hides them in logs, but anyone who
+  can change a workflow on `main` could read them. Branch protection and reviewers on the
+  staging environment limit that.
 
 ## Considered improvements
 
-- [NEXT STEP]
+- Deploy to a host that keeps running, so staging has an address to visit.
+- Required reviewers on the staging environment, so a person approves each deployment.
+- Dependabot for the Python packages and the Actions, and Actions pinned to commit hashes.
+- Scan the image for known vulnerabilities and publish a signed image with a list of its
+  packages.
+- A coverage report with a minimum the tests must reach.
+- Cache the Docker build between runs.
 
 ## License
 
