@@ -2,7 +2,7 @@
   "id": "sd-05",
   "title": "CI/CD Pipeline",
   "track": "software-developer",
-  "summary": "[ONE-SENTENCE SUMMARY]",
+  "summary": "A GitHub Actions pipeline for a small library API: four required checks on every pull request, and a version tag that publishes the image and deploys it to staging.",
   "skills": [
     "GitHub Actions",
     "CI/CD",
@@ -14,7 +14,7 @@
   "demo_url": null,
   "thumbnail": "docs/media/thumbnail.png",
   "demo_media": "docs/media/demo.png",
-  "run_command": "[COMMAND THAT RUNS THE PROJECT]",
+  "run_command": "docker compose up --build",
   "status": "in-progress",
   "version": "0.1.0"
 }
