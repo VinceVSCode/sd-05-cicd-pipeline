@@ -1,0 +1,86 @@
+name: Deploy
+
+# Deploys a published image to the "staging" environment. The release workflow
+# calls it after publishing; it can also be run by hand from the Actions tab
+# for a version that is already published.
+#
+# Staging here is the GitHub runner itself: the job pulls the image, starts it
+# with the environment's secrets, checks it from outside, then stops it. No
+# outside service or account is needed.
+#
+# The secrets live in the staging environment (Settings > Environments >
+# staging), never in this repository:
+#   JWT_SECRET          signs login tokens, 32 characters or more
+#   LIBRARIAN_PASSWORD  the librarian's password, 8 characters or more
+# and, optionally, the variable LIBRARIAN_USERNAME (default: librarian).
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "The published version to deploy, such as 1.0.0"
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The published version to deploy, such as 1.0.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+# Never two deployments to staging at the same time.
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to staging
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      IMAGE: ghcr.io/vincevscode/sd-05-cicd-pipeline:${{ inputs.version }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET }}
+      LIBRARIAN_PASSWORD: ${{ secrets.LIBRARIAN_PASSWORD }}
+      LIBRARIAN_USERNAME: ${{ vars.LIBRARIAN_USERNAME || 'librarian' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+
+      - name: Check that the environment's secrets are set
+        run: |
+          missing=""
+          [ ${#JWT_SECRET} -ge 32 ] || missing="$missing JWT_SECRET (32+ characters)"
+          [ ${#LIBRARIAN_PASSWORD} -ge 8 ] || missing="$missing LIBRARIAN_PASSWORD (8+ characters)"
+          if [ -n "$missing" ]; then
+            echo "::error::Set these secrets in the staging environment:$missing"
+            exit 1
+          fi
+
+      - name: Pull the published image
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker pull "$IMAGE"
+
+      - name: Start it with the environment's secrets
+        run: |
+          # -e NAME passes the value from this step's environment, so the secrets
+          # never appear on a command line.
+          docker run --detach --name staging -p 8000:8000 \
+            -e JWT_SECRET -e LIBRARIAN_PASSWORD -e LIBRARIAN_USERNAME "$IMAGE"
+          for i in $(seq 30); do curl -fs http://localhost:8000/health >/dev/null && break; sleep 1; done
+
+      - name: Check the deployment from outside
+        run: python3 scripts/smoke_test.py http://localhost:8000 --version "${{ inputs.version }}"
+
+      - name: Show the logs if something failed
+        if: failure()
+        run: docker logs staging
+
+      - name: Stop
+        if: always()
+        run: docker rm --force staging || true
