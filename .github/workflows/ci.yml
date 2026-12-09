@@ -1,36 +1,81 @@
 name: CI
 
+# Four separate jobs, so that each one can be a required check on main: a pull
+# request can merge only when all four pass. The release workflow runs this
+# workflow again on the tagged commit before it publishes anything.
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
-  checks:
+  lint:
+    name: Lint (ruff)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
           cache: pip
-
-      - name: Install dependencies
+      - name: Install
         run: pip install -e ".[dev]"
-
       - name: Lint
         run: ruff check .
-
-      - name: Tests
-        run: pytest
-
+      - name: Formatting
+        run: ruff format --check .
       - name: Validate portfolio.json
         run: python scripts/validate_portfolio.py
 
-      - name: Docker build and run
+  typecheck:
+    name: Type check (mypy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Type check (strict)
+        run: mypy
+
+  tests:
+    name: Tests (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Tests
+        run: pytest
+
+  docker:
+    name: Docker build and smoke test
+    runs-on: ubuntu-latest
+    env:
+      # The local-only values from .env.example; nothing secret.
+      LIBRARIAN_PASSWORD: local-only-librarian-password
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the API
         run: |
-          docker compose build
-          docker compose run --rm app
+          cp .env.example .env
+          docker compose up --build --detach --wait
+      - name: Check the running API from outside
+        run: python3 scripts/smoke_test.py http://localhost:8000
+      - name: Show the logs if something failed
+        if: failure()
+        run: docker compose logs
+      - name: Stop
+        if: always()
+        run: docker compose down --volumes
