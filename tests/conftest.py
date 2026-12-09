@@ -22,6 +22,27 @@ from library_api.security import hash_password
 
 SECRET = "test-secret-that-is-long-enough-for-hs256"
 PASSWORD = "correct horse battery staple"
+# The settings the API reads from the environment or a .env file.
+SETTING_NAMES = (
+    "DATABASE_URL",
+    "JWT_SECRET",
+    "TOKEN_MINUTES",
+    "LIBRARIAN_USERNAME",
+    "LIBRARIAN_PASSWORD",
+)
+
+
+@pytest.fixture(autouse=True)
+def no_outside_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Keep every test away from this machine's settings.
+
+    A .env file in the project folder (the Docker quick start makes one) or an
+    environment variable would otherwise change the settings the tests build.
+    Each test runs in its own empty folder, without those variables.
+    """
+    for name in SETTING_NAMES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.chdir(tmp_path)
 
 
 @pytest.fixture(scope="session")

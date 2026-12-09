@@ -77,6 +77,23 @@ def test_with_an_empty_password_no_librarian_is_created(
     assert session.scalars(select(User)).all() == []
 
 
+def test_settings_are_read_from_a_env_file_in_the_working_folder(tmp_path: Path) -> None:
+    lines = [f"JWT_SECRET={SECRET}", "LIBRARIAN_PASSWORD=from the file", "TOKEN_MINUTES=5"]
+    (tmp_path / ".env").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    settings = Settings()
+    assert (settings.jwt_secret, settings.librarian_password) == (SECRET, "from the file")
+    assert settings.token_minutes == 5
+
+
+def test_environment_variables_win_over_the_env_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lines = [f"JWT_SECRET={SECRET}", "TOKEN_MINUTES=5"]
+    (tmp_path / ".env").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    monkeypatch.setenv("TOKEN_MINUTES", "7")
+    assert Settings().token_minutes == 7
+
+
 def test_the_example_secret_matches_env_example() -> None:
     env_example = Path(__file__).resolve().parent.parent / ".env.example"
     assert f"JWT_SECRET={EXAMPLE_JWT_SECRET}\n" in env_example.read_text(encoding="utf-8")
