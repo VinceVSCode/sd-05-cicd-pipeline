@@ -1,0 +1,79 @@
+name: Release
+
+# Pushing a version tag (v1.0.0) runs the whole release:
+#   1. the four CI checks, again, on the tagged commit;
+#   2. the image is built, started and checked, then published to
+#      ghcr.io/vincevscode/sd-05-cicd-pipeline:<version>;
+#   3. that image is deployed to the staging environment (deploy.yml).
+# Each step starts only if the one before it passed.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: CI checks
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish the image
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      IMAGE: ghcr.io/vincevscode/sd-05-cicd-pipeline
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the tag matches the package version
+        id: version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if ! grep -qx "__version__ = \"$VERSION\"" src/library_api/__init__.py; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match __version__ in src/library_api/__init__.py"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build the image
+        run: |
+          docker build \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            --label "org.opencontainers.image.version=${{ steps.version.outputs.version }}" \
+            --label "org.opencontainers.image.licenses=MIT" \
+            --tag "$IMAGE:${{ steps.version.outputs.version }}" .
+
+      - name: Start the image and check it before publishing
+        run: |
+          # Throw-away values, made here and never printed or kept.
+          export JWT_SECRET="$(openssl rand -hex 32)"
+          export LIBRARIAN_PASSWORD="$(openssl rand -hex 16)"
+          echo "::add-mask::$LIBRARIAN_PASSWORD"
+          docker run --detach --name api -p 8000:8000 \
+            -e JWT_SECRET -e LIBRARIAN_PASSWORD "$IMAGE:${{ steps.version.outputs.version }}"
+          for i in $(seq 30); do curl -fs http://localhost:8000/health >/dev/null && break; sleep 1; done
+          python3 scripts/smoke_test.py http://localhost:8000 --version "${{ steps.version.outputs.version }}"
+          docker rm --force api
+
+      - name: Sign in to the registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Publish
+        run: docker push "$IMAGE:${{ steps.version.outputs.version }}"
+
+  deploy:
+    name: Deploy to staging
+    needs: publish
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      version: ${{ needs.publish.outputs.version }}
