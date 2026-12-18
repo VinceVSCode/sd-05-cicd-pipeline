@@ -115,3 +115,15 @@ def test_books_can_be_searched_by_title_and_author(
     assert titles("austen") == ["Emma"]
     assert titles("DUNE") == ["Dune"]
     assert titles("nothing like this") == []
+
+
+def test_demonstration_a_deliberately_wrong_expectation(
+    client: TestClient, auth: dict[str, str]
+) -> None:
+    """Wrong on purpose: it shows that a failing test blocks the merge into main.
+
+    The API stores every ISBN as 13 digits without hyphens, so this expectation
+    can never hold. This test lives only on the demonstration branch.
+    """
+    book = add_book(client, auth, isbn="978-0-306-40615-7")
+    assert book["isbn"] == "978-0-306-40615-7"
