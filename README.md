@@ -198,7 +198,9 @@ LIBRARIAN_PASSWORD=local-only-librarian-password python scripts/smoke_test.py ht
 - Dependabot for the Python packages and the Actions, and Actions pinned to commit hashes.
 - Scan the image for known vulnerabilities and publish a signed image with a list of its
   packages.
-- A coverage report with a minimum the tests must reach.
+- A coverage minimum, with the tests split in two groups: the smoke tests (the core
+  paths: health, login, add, read and delete a book) must cover all of their code, 100%,
+  and the other tests at least 90% of the whole. The tests job fails below either.
 - Cache the Docker build between runs.
 
 ## License
