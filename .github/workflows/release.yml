@@ -30,7 +30,7 @@ jobs:
     env:
       IMAGE: ghcr.io/vincevscode/sd-05-cicd-pipeline
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check that the tag matches the package version
         id: version

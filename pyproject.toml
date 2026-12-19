@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "library-api-pipeline"
-version = "0.1.0"
+version = "1.0.0"
 description = "A small library API, copied from SD-02, checked, published and deployed by a CI/CD pipeline."
 readme = "README.md"
 requires-python = ">=3.12"
