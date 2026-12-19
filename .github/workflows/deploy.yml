@@ -47,7 +47,7 @@ jobs:
       LIBRARIAN_PASSWORD: ${{ secrets.LIBRARIAN_PASSWORD }}
       LIBRARIAN_USERNAME: ${{ vars.LIBRARIAN_USERNAME || 'librarian' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: scripts
 
