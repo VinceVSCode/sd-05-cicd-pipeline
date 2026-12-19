@@ -6,10 +6,11 @@ image and deploys it to a staging environment that holds its own secrets.
 
 ## Demo
 
-![Project thumbnail](docs/media/thumbnail.png)
+![The CI run on main: the four jobs Lint (ruff), Type check (mypy), Tests (pytest) and Docker build and smoke test, all passed](docs/media/thumbnail.png)
 
 There is no hosted demo: the API runs on your own machine (see Quick start), and the pipeline
-runs on GitHub. [RESULT IMAGES: the pipeline's runs on GitHub, added after the first push.]
+runs on GitHub. Another image: [the demonstration's run, where only the tests fail and the
+merge is blocked](docs/media/demo.png).
 
 ## Core focus
 
@@ -124,9 +125,18 @@ Design choices and their trade-offs are in [docs/decisions.md](docs/decisions.md
 
 ## Results
 
-[RUN LINKS AND RESULT IMAGES, added after the first push: CI green on `main`, a pull request
-with a deliberately failing test that cannot merge, and the release that published the image
-and deployed it.]
+- **CI on `main`:** in [the first run](https://github.com/VinceVSCode/sd-05-cicd-pipeline/actions/runs/48361232251)
+  all four jobs passed in 35 seconds: no lint or type findings, 139 tests, and 9 of 9
+  checks against the running container.
+- **A failing test blocks the merge:** [pull request 1](https://github.com/VinceVSCode/sd-05-cicd-pipeline/pull/1)
+  added a test that is wrong on purpose: it expects an ISBN to be stored with its hyphens.
+  In [its run](https://github.com/VinceVSCode/sd-05-cicd-pipeline/actions/runs/50367913730)
+  lint, the type check and the Docker job passed, and only the tests failed (1 failed, 139
+  passed). GitHub refused the merge: the pull request's merge state was `BLOCKED`, and even
+  the repository's admin could not merge it, since the protection binds admins too. It was
+  closed without merging.
+
+![The demonstration's run: Lint, Type check and Docker build passed, Tests (pytest) failed](docs/media/demo.png)
 
 Checked on this machine before the first push:
 
