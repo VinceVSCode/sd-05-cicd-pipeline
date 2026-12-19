@@ -16,5 +16,5 @@
   "demo_media": "docs/media/demo.png",
   "run_command": "docker compose up --build",
   "status": "in-progress",
-  "version": "1.0.0"
+  "version": "1.0.1"
 }

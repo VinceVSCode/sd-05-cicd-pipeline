@@ -6,4 +6,4 @@ import library_api
 
 
 def test_package_has_a_version() -> None:
-    assert library_api.__version__ == "1.0.0"
+    assert library_api.__version__ == "1.0.1"
