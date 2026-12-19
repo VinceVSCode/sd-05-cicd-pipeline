@@ -75,5 +75,8 @@ jobs:
       contents: read
       packages: read
     uses: ./.github/workflows/deploy.yml
+    # A called workflow gets no secrets unless the caller passes them on. Without
+    # this line the deploy job saw empty staging secrets (release 1.0.0).
+    secrets: inherit
     with:
       version: ${{ needs.publish.outputs.version }}
